@@ -22,8 +22,11 @@ function openConfirmSyncModal(parsed) {
 	`;
 	document.getElementById('confirmSyncBtn').onclick = () => {
 		const note = document.getElementById('quickSyncNote').value;
-		applyParsedSync(parsed, note);
-		closeSyncModal();
+		try {
+			applyParsedSync(parsed, note);
+		} finally {
+			closeSyncModal();
+		}
 	};
 	document.getElementById('syncModal').classList.add('open');
 }
@@ -91,8 +94,11 @@ function submitManualSync() {
 		showToast('Invalid QR format');
 		return;
 	}
-	applyParsedSync(parsed, note);
-	closeSyncModal();
+	try {
+		applyParsedSync(parsed, note);
+	} finally {
+		closeSyncModal();
+	}
 }
 
 function closeSyncModal() {
