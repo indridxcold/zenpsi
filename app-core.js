@@ -218,17 +218,19 @@ function computeSipTag6(msg) {
 function parseBatchRuns(batchStr) {
 	if (!batchStr) return [];
 	return batchStr.split(',').map(token => {
-		const m = token.trim().match(/^(\d+):([ZPB])([+-]?\d+(?:\.\d+)?)$/);
+		const m = token.trim().match(/^(\d+):([ZPB])([+-]?\d+(?:\.\d+)?)(?::([01]))?$/);
 		if (!m) return null;
 		const runId = parseInt(m[1], 10);
 		const typeCh = m[2];
 		const val = parseFloat(m[3]);
+		const zenerOk = (m[4] !== undefined) ? (m[4] === '1') : null;
 		if (typeCh === 'Z') {
 			return {
 				runId,
 				exp: 'Zener Precognition',
 				rawScore: val + '/25 (' + (((val - 5) / 2) >= 0 ? '+' : '') + ((val - 5) / 2).toFixed(2) + 'σ)',
-				zScore: Number(((val - 5) / 2).toFixed(2))
+				zScore: Number(((val - 5) / 2).toFixed(2)),
+				zenerOk
 			};
 		}
 		if (typeCh === 'P') {
@@ -236,14 +238,16 @@ function parseBatchRuns(batchStr) {
 				runId,
 				exp: 'PEAR Candle / Wave',
 				rawScore: (val >= 0 ? '+' : '') + val.toFixed(2) + 'σ',
-				zScore: Number(val.toFixed(2))
+				zScore: Number(val.toFixed(2)),
+				zenerOk
 			};
 		}
 		return {
 			runId,
 			exp: 'Binary Psi Field',
 			rawScore: val + '/24 (' + (((val - 12) / 2.4495) >= 0 ? '+' : '') + ((val - 12) / 2.4495).toFixed(2) + 'σ)',
-			zScore: Number(((val - 12) / 2.4495).toFixed(2))
+			zScore: Number(((val - 12) / 2.4495).toFixed(2)),
+			zenerOk
 		};
 	}).filter(Boolean);
 }
@@ -344,6 +348,8 @@ function applyParsedSync(data, noteText = '') {
 			addedBatchCount++;
 			const tags = ['QR Sync'];
 			if (data.verified) tags.push('HW Verified');
+			if (r.zenerOk === true) tags.push('Q-RNG Verified');
+			else if (r.zenerOk === false) tags.push('Diode Check Needed');
 			p.diary.unshift({
 				id: 'RUN-' + r.runId + '-' + Date.now(),
 				runId: r.runId,
@@ -352,6 +358,7 @@ function applyParsedSync(data, noteText = '') {
 				exp: r.exp,
 				rawScore: r.rawScore,
 				zScore: r.zScore,
+				zenerOk: r.zenerOk,
 				tags,
 				notes: noteText.trim() || ('Hardware Run #' + r.runId + ' synced from ESP32-S3.')
 			});
