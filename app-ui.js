@@ -171,7 +171,9 @@ function saveDiaryEntry() {
 	if (window._editingRunItemId) {
 		const target = p.diary.find(d => d.id === window._editingRunItemId);
 		if (target) {
-			const preservedFlags = (target.tags || []).filter(t => t === 'QR Sync' || t === 'HW Verified' || t === 'Cloud Sync');
+			const preservedFlags = (target.tags || []).filter(t =>
+				t === 'QR Sync' || t === 'HW Verified' || t === 'Cloud Sync' || t === 'Q-RNG Verified' || t === 'Diode Check Needed'
+			);
 			target.tags = Array.from(new Set([...preservedFlags, ...tags]));
 			target.notes = notes || target.notes;
 		}
@@ -354,6 +356,13 @@ function renderDiary(p) {
 		(item.tags || []).forEach(t => {
 			const pill = document.createElement('span');
 			pill.className = 'mini-pill';
+			if (t === 'Q-RNG Verified') {
+				pill.style.color = '#28fc48';
+				pill.style.borderColor = '#28fc48';
+			} else if (t === 'Diode Check Needed') {
+				pill.style.color = '#ff595e';
+				pill.style.borderColor = '#ff595e';
+			}
 			pill.textContent = t;
 			tagsDiv.appendChild(pill);
 		});
@@ -370,7 +379,7 @@ function renderCorrelations(p) {
 	const tagStats = {};
 	p.diary.forEach(entry => {
 		(entry.tags || []).forEach(tag => {
-			if (tag === 'QR Sync' || tag === 'HW Verified' || tag === 'Cloud Sync') return;
+			if (tag === 'QR Sync' || tag === 'HW Verified' || tag === 'Cloud Sync' || tag === 'Q-RNG Verified' || tag === 'Diode Check Needed') return;
 			if (!tagStats[tag]) tagStats[tag] = { sum: 0, count: 0 };
 			tagStats[tag].sum += entry.zScore;
 			tagStats[tag].count += 1;
