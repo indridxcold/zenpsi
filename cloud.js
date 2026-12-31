@@ -1021,7 +1021,7 @@ async function renderForumCategory(categoryId, page = 1) {
 function formatForumBodySafe(raw) {
 	let safe = escapeHtml(raw || '');
 	// 1. Inline Images: [img]https://...[/img] or ![alt](https://...)
-	safe = safe.replace(/(?:\[img\]|!\[[^\]]*\]\()(https:\/\/[^\s\]\)]+)(?:\[\/img\]|\))/gi,
+	safe = safe.replace(/(?:\[img\]|!\[[^\]]*\]\()((?:https:\/\/|data:image\/)[^\s\]\)]+)(?:\[\/img\]|\))/gi,
 		'<img src="$1" loading="lazy" style="max-width:100%;max-height:420px;border-radius:8px;margin:8px 0;border:1px solid rgba(255,255,255,0.14);display:block;" />');
 	// 2. Named Hyperlinks: [url=https://...]Label[/url] or [Label](https://...)
 	safe = safe.replace(/\[url=(https:\/\/[^\]]+)\]([^\[]+)\[\/url\]|\[([^\]]+)\]\((https:\/\/[^\)]+)\)/gi, (_, u1, t1, t2, u2) => {
@@ -1095,15 +1095,34 @@ function insertForumLink(textareaId) {
 function insertForumImage(textareaId) {
 	const ta = document.getElementById(textareaId);
 	if (!ta) return;
-	const url = prompt('Enter hosted HTTPS image URL (.png, .jpg, .webp):', 'https://');
-	if (!url || !url.trim().startsWith('https://')) {
-		if (url !== null) showToast('Image URL must start with https://');
-		return;
-	}
-	const pos = ta.selectionStart;
-	const snippet = '\n[img]' + url.trim() + '[/img]\n';
-	ta.value = ta.value.substring(0, pos) + snippet + ta.value.substring(pos);
-	ta.focus();
+
+	const picker = document.createElement('input');
+	picker.type = 'file';
+	picker.accept = 'image/png,image/jpeg,image/webp,image/gif';
+	picker.onchange = (e) => {
+		const file = e.target.files[0];
+		if (!file) return;
+		const reader = new FileReader();
+		reader.onload = (ev) => {
+			const img = new Image();
+			img.onload = () => {
+				const maxW = 720;
+				const scale = img.width > maxW ? (maxW / img.width) : 1;
+				const canvas = document.createElement('canvas');
+				canvas.width = Math.round(img.width * scale);
+				canvas.height = Math.round(img.height * scale);
+				canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+				const dataUrl = canvas.toDataURL('image/webp', 0.82);
+				const pos = ta.selectionStart;
+				ta.value = ta.value.substring(0, pos) + '\n[img]' + dataUrl + '[/img]\n' + ta.value.substring(pos);
+				ta.focus();
+				showToast('Image attached!');
+			};
+			img.src = ev.target.result;
+		};
+		reader.readAsDataURL(file);
+	};
+	picker.click();
 }
 
 async function renderForumThread(threadId) {
