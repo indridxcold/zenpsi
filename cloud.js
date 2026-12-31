@@ -791,7 +791,7 @@ async function renderForumIndex() {
 	topBar.appendChild(btnNew);
 	container.appendChild(topBar);
 
-	const sections = ['Lab Governance & Commons', 'Research & Field Data', 'Engineering & Lab Commons'];
+	const sections = ['Lab Governance & Updates', 'Research & Field Data', 'Engineering & Lab Commons'];
 	sections.forEach(secName => {
 		const secBox = document.createElement('div');
 		secBox.className = 'forum-section-box';
