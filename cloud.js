@@ -1128,13 +1128,16 @@ function insertForumImage(textareaId) {
 	const picker = document.createElement('input');
 	picker.type = 'file';
 	picker.accept = 'image/png,image/jpeg,image/webp,image/gif';
+	picker.style.display = 'none';
+	document.body.appendChild(picker);
+
 	picker.onchange = (e) => {
-		const file = e.target.files[0];
+		const file = e.target.files && e.target.files[0];
+		picker.remove();
 		if (file) uploadAndInsertForumImage(file, textareaId);
 	};
 	picker.click();
 }
-
 async function uploadAndInsertForumImage(file, textareaId) {
 	if (!sbSession || !sbSession.user) { showToast('Sign in to upload images'); return; }
 	showToast('Compressing & uploading image...');
