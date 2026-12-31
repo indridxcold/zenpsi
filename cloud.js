@@ -1117,7 +1117,7 @@ function insertForumImage(textareaId) {
 			if (url !== null) showToast('Image URL must start with https://');
 			return;
 		}
-		const pos = ta.selectionStart;
+		const pos = ta.selectionStart || ta.value.length;
 		ta.value = ta.value.substring(0, pos) + '\n[img]' + url.trim() + '[/img]\n' + ta.value.substring(pos);
 		ta.focus();
 		return;
@@ -1130,12 +1130,12 @@ function insertForumImage(textareaId) {
 	picker.accept = 'image/png,image/jpeg,image/webp,image/gif';
 	picker.onchange = (e) => {
 		const file = e.target.files[0];
-		if (file) uploadAndInsertForumImage(file, ta);
+		if (file) uploadAndInsertForumImage(file, textareaId);
 	};
 	picker.click();
 }
 
-async function uploadAndInsertForumImage(file, ta) {
+async function uploadAndInsertForumImage(file, textareaId) {
 	if (!sbSession || !sbSession.user) { showToast('Sign in to upload images'); return; }
 	showToast('Compressing & uploading image...');
 	const reader = new FileReader();
@@ -1163,13 +1163,17 @@ async function uploadAndInsertForumImage(file, ta) {
 					body: blob
 				});
 				if (!res.ok) {
-					showToast('Storage upload failed (' + res.status + ')');
+					const errTxt = await res.text();
+					showToast('Upload err ' + res.status + ': ' + errTxt.slice(0, 60));
 					return;
 				}
 				const publicUrl = SUPABASE_URL + '/storage/v1/object/public/forum-images/' + path;
-				const pos = ta.selectionStart || ta.value.length;
-				ta.value = ta.value.substring(0, pos) + '\n[img]' + publicUrl + '[/img]\n' + ta.value.substring(pos);
-				ta.focus();
+				const activeTa = document.getElementById(textareaId);
+				if (activeTa) {
+					const pos = activeTa.selectionStart || activeTa.value.length;
+					activeTa.value = activeTa.value.substring(0, pos) + '\n[img]' + publicUrl + '[/img]\n' + activeTa.value.substring(pos);
+					activeTa.focus();
+				}
 				showToast('Image uploaded & linked!');
 			}, 'image/webp', 0.85);
 		};
@@ -1177,7 +1181,6 @@ async function uploadAndInsertForumImage(file, ta) {
 	};
 	reader.readAsDataURL(file);
 }
-
 
 async function renderForumThread(threadId) {
 	forumState.view = 'thread';
