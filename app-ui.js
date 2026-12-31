@@ -470,6 +470,7 @@ function switchTab(name, btn) {
 	document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
 	document.getElementById('view-' + name).classList.add('active');
 	if (btn) btn.classList.add('active');
+	try { sessionStorage.setItem('zenpsi_active_tab', name); } catch (e) {}
 }
 
 let serialPort = null, serialWriter = null;
