@@ -32,7 +32,7 @@ const BADGES = [
 const FORUM_BOARDS = [
 	{
 		id: 'Rules, Updates & Announcements',
-		section: 'Lab Governance & Commons', // or whichever section you want at top (see Step 2!)
+		section: 'Lab Governance & Updates', // or whichever section you want at top (see Step 2!)
 		icon: '📢',
 		title: 'Rules, Updates & Announcements',
 		desc: 'Official lab protocols, forum rules, firmware updates, and community announcements.',
