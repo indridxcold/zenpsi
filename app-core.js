@@ -68,11 +68,11 @@ const FORUM_BOARDS = [
 	},
 	{
 		section: 'Engineering & Lab Commons',
-		id: 'Lab Updates & Researcher Lounge',
-		icon: '✦',
-		title: 'Lab Updates & Researcher Lounge',
-		desc: 'Pinned app releases, researcher introductions, bug reports, and general discussion.'
-	}
+		id: 'Hardware & DIY Builds',
+		icon: '⚡',
+		title: 'Hardware & DIY Builds',
+		desc: 'ESP32-S3 handhelds, Zener avalanche noise circuits, custom enclosures, and firmware.'
+	},
 ];
 
 const AVATAR_PRESETS = {
