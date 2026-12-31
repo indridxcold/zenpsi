@@ -734,8 +734,11 @@ async function openPublicProfile(username) {
 }
 
 async function fetchAllForumPosts() {
-	const url = SUPABASE_URL + '/rest/v1/forum_posts?select=*,profiles!forum_posts_user_id_fkey(username,total_runs,avatar_type,avatar_val,avatar_color,bio)&order=created_at.asc&limit=500';
-	const res = await fetch(url, { headers: sbHeaders(false) });
+	const url = SUPABASE_URL + '/rest/v1/forum_posts?select=*,profiles!forum_posts_user_id_fkey(username,total_runs,avatar_type,avatar_val,avatar_color,bio)&order=created_at.asc&limit=500&_t=' + Date.now();
+	const res = await fetch(url, {
+		headers: Object.assign({}, sbHeaders(false), { 'Cache-Control': 'no-cache' }),
+		cache: 'no-store'
+	});
 	if (!res.ok) {
 		console.warn('Forum fetch status:', res.status, await res.text());
 		return [];
@@ -743,7 +746,6 @@ async function fetchAllForumPosts() {
 	const rows = await res.json();
 	return Array.isArray(rows) ? rows : [];
 }
-
 function escapeHtml(str) {
 	return String(str || '')
 		.replace(/&/g, '&amp;')
