@@ -627,6 +627,7 @@ function showCommunitySub(sub) {
 }
 
 function openForumDirect() {
+	try { sessionStorage.removeItem('zenpsi_forum_route'); } catch (e) {}
 	switchTab('community', document.getElementById('tabForumBtn'));
 	showCommunitySub('forum');
 }
@@ -653,6 +654,21 @@ function stepZenPsiSlide(delta) {
 const shareUrlEl = document.getElementById('shareLiveUrlDisplay');
 if (shareUrlEl) shareUrlEl.textContent = window.location.origin + window.location.pathname;
 initSupabase();
+(function restoreLastView() {
+	try {
+		const savedTab = sessionStorage.getItem('zenpsi_active_tab');
+		const savedSub = sessionStorage.getItem('zenpsi_community_sub');
+		if (savedTab && savedTab !== 'community') {
+			const btnMap = { dashboard: 'tabProfileBtn', diary: null, trophies: null, share: null };
+			const btnEl = btnMap[savedTab] ? document.getElementById(btnMap[savedTab]) : document.querySelector(`.tab-btn[onclick*="'${savedTab}'"]`);
+			switchTab(savedTab, btnEl);
+		} else if (savedSub && savedSub !== 'about') {
+			const btnEl = (savedSub === 'forum') ? document.getElementById('tabForumBtn') : (savedSub === 'kits' ? document.getElementById('tabKitsBtn') : document.getElementById('tabAboutBtn'));
+			switchTab('community', btnEl);
+			showCommunitySub(savedSub);
+		}
+	} catch (e) {}
+})();
 </script>
 </body>
 </html>
