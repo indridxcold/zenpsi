@@ -777,17 +777,18 @@ async function renderForumIndex() {
 
 	container.innerHTML = '';
 
+	const defaultBoard = FORUM_BOARDS.find(b => !b.adminOnly || isStaffModerator()) || FORUM_BOARDS[0];
 	const topBar = document.createElement('div');
 	topBar.className = 'forum-breadcrumb';
-	topBar.innerHTML = '<span><strong>FORUM INDEX</strong> • 5 Research Boards</span>';
+	topBar.innerHTML = '<span><strong>FORUM INDEX</strong> • ' + FORUM_BOARDS.length + ' Research Boards</span>';
 	const btnNew = document.createElement('button');
 	btnNew.className = 'primary';
 	btnNew.textContent = '+ New Topic';
-	btnNew.onclick = () => openNewTopicModal(FORUM_BOARDS[0].id);
+	btnNew.onclick = () => openNewTopicModal(defaultBoard.id);
 	topBar.appendChild(btnNew);
 	container.appendChild(topBar);
 
-	const sections = ['Research & Field Data', 'Engineering & Lab Commons'];
+	const sections = ['Lab Governance & Commons', 'Research & Field Data', 'Engineering & Lab Commons'];
 	sections.forEach(secName => {
 		const secBox = document.createElement('div');
 		secBox.className = 'forum-section-box';
@@ -925,13 +926,14 @@ async function renderForumCategory(categoryId, page = 1) {
 	crumbLeft.appendChild(backLink);
 	crumbLeft.appendChild(document.createTextNode(' > ' + board.title));
 
-	const btnNew = document.createElement('button');
-	btnNew.className = 'primary';
-	btnNew.textContent = '+ New Topic';
-	btnNew.onclick = () => openNewTopicModal(categoryId);
-
 	nav.appendChild(crumbLeft);
-	nav.appendChild(btnNew);
+	if (!board.adminOnly || isStaffModerator()) {
+		const btnNew = document.createElement('button');
+		btnNew.className = 'primary';
+		btnNew.textContent = '+ New Topic';
+		btnNew.onclick = () => openNewTopicModal(categoryId);
+		nav.appendChild(btnNew);
+	}
 	container.appendChild(nav);
 
 	const box = document.createElement('div');
@@ -1230,7 +1232,7 @@ async function openNewTopicModal(defaultCat) {
 	const body = document.getElementById('syncModalBody');
 
 	let catOptions = '';
-	FORUM_BOARDS.forEach(b => {
+	FORUM_BOARDS.filter(b => !b.adminOnly || isStaffModerator()).forEach(b => {
 		const sel = (b.id === defaultCat) ? ' selected' : '';
 		catOptions += '<option value="' + escapeHtml(b.id) + '"' + sel + '>' + escapeHtml(b.title) + '</option>';
 	});
@@ -1268,6 +1270,11 @@ async function openNewTopicModal(defaultCat) {
 async function submitNewTopicFromModal() {
 	if (!sbSession || !sbSession.user) { openAuthModal(); return; }
 	const category = document.getElementById('modalTopicCat').value;
+	const targetBoard = FORUM_BOARDS.find(b => b.id === category);
+	if (targetBoard && targetBoard.adminOnly && !isStaffModerator()) {
+		showToast('Only lab staff can post topics in Rules, Updates & Announcements');
+		return;
+	}	
 	const title = document.getElementById('modalTopicTitle').value.trim();
 	const bodyText = document.getElementById('modalTopicBody').value.trim();
 	const runRaw = document.getElementById('modalTopicRun').value;
