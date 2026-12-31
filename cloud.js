@@ -756,6 +756,7 @@ function escapeHtml(str) {
 
 async function renderForumIndex() {
 	forumState = { view: 'index', category: null, threadId: null, page: 1 };
+	try { sessionStorage.setItem('zenpsi_forum_route', JSON.stringify(forumState)); } catch (e) {}
 	const container = document.getElementById('forumContainer');
 	if (!container) return;
 	container.innerHTML = '<div class="stat-box" style="font-family:var(--font-mono);font-size:12px;">Loading Bio-Quantum Research Boards...</div>';
@@ -883,6 +884,7 @@ async function renderForumIndex() {
 }
 async function renderForumCategory(categoryId, page = 1) {
 	forumState = { view: 'category', category: categoryId, threadId: null, page };
+	try { sessionStorage.setItem('zenpsi_forum_route', JSON.stringify(forumState)); } catch (e) {}
 	const container = document.getElementById('forumContainer');
 	if (!container) return;
 	container.innerHTML = '<div class="stat-box" style="font-family:var(--font-mono);font-size:12px;">Loading Board Topics...</div>';
@@ -1109,6 +1111,7 @@ function insertForumImage(textareaId) {
 async function renderForumThread(threadId) {
 	forumState.view = 'thread';
 	forumState.threadId = threadId;
+	try { sessionStorage.setItem('zenpsi_forum_route', JSON.stringify(forumState)); } catch (e) {}
 	const container = document.getElementById('forumContainer');
 	if (!container) return;
 	container.innerHTML = '<div class="stat-box" style="font-family:var(--font-mono);font-size:12px;">Loading Transmission Thread...</div>';
