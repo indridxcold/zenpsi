@@ -1137,8 +1137,11 @@ function insertForumImageUrl(textareaId) {
 }
 
 async function uploadAndInsertForumImage(file, textareaId) {
-	if (!sbSession || !sbSession.user) { showToast('Sign in to upload images'); return; }
-	showToast('Uploading ' + file.name + '...');
+	const safeNotify = (msg) => {
+		try { showToast(msg); } catch (e) { console.log('[ZenPsi Upload]', msg); }
+	};
+	if (!sbSession || !sbSession.user) { safeNotify('Sign in to upload images'); return; }
+	safeNotify('Uploading ' + file.name + '...');
 	try {
 		const dataUrl = await new Promise((resolve, reject) => {
 			const r = new FileReader();
@@ -1162,7 +1165,7 @@ async function uploadAndInsertForumImage(file, textareaId) {
 		canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
 
 		const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
-		if (!blob) { showToast('Image encode failed'); return; }
+		if (!blob) { safeNotify('Image encode failed'); return; }
 
 		const path = sbSession.user.id + '/' + Date.now() + '.jpg';
 		let res = await fetch(SUPABASE_URL + '/storage/v1/object/forum-images/' + path, {
@@ -1189,7 +1192,7 @@ async function uploadAndInsertForumImage(file, textareaId) {
 		}
 		if (!res.ok) {
 			const errTxt = await res.text();
-			showToast('Storage err ' + res.status + ': ' + errTxt.slice(0, 70));
+			safeNotify('Storage err ' + res.status + ': ' + errTxt.slice(0, 70));
 			return;
 		}
 
@@ -1200,9 +1203,9 @@ async function uploadAndInsertForumImage(file, textareaId) {
 			activeTa.value = activeTa.value.substring(0, pos) + '\n[img]' + publicUrl + '[/img]\n' + activeTa.value.substring(pos);
 			activeTa.focus();
 		}
-		showToast('Image uploaded & linked!');
+		safeNotify('Image uploaded & linked!');
 	} catch (err) {
-		showToast('Upload error: ' + (err && err.message ? err.message : err));
+		safeNotify('Upload error: ' + (err && err.message ? err.message : err));
 	}
 }
 async function renderForumThread(threadId) {
