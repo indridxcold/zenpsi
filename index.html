@@ -595,8 +595,8 @@
 </div>
 
 <script src="app-core.js?v=35"></script>
-<script src="app-ui.js?v=35"></script>
-<script src="cloud.js?v=35"></script>
+<script src="app-ui.js?v=36"></script>
+<script src="cloud.js?v=37"></script>
 <script src="rv.js?v=49"></script>	
 <script>
 function showCommunitySub(sub) {
@@ -604,13 +604,28 @@ function showCommunitySub(sub) {
 		const el = document.getElementById('csub-' + k);
 		if (el) el.style.display = (k === sub) ? 'grid' : 'none';
 	});
+	try { sessionStorage.setItem('zenpsi_community_sub', sub); } catch (e) {}
 	if (sub === 'profile') document.getElementById('btnSubProfile').style.display = 'inline-block';
 	if (sub === 'kits' && typeof loadAdminWaitlist === 'function') loadAdminWaitlist();
 	if (sub === 'global') loadGlobalLabData();
 	if (sub === 'leaders') loadLeaderboards();
-	if (sub === 'forum') renderForumIndex();
-	if (sub === 'rv' && typeof renderRemoteViewingLab === 'function') renderRemoteViewingLab();	
+	if (sub === 'forum') {
+		let restored = false;
+		try {
+			const savedRoute = JSON.parse(sessionStorage.getItem('zenpsi_forum_route') || 'null');
+			if (savedRoute && savedRoute.view === 'thread' && savedRoute.threadId) {
+				renderForumThread(savedRoute.threadId);
+				restored = true;
+			} else if (savedRoute && savedRoute.view === 'category' && savedRoute.category) {
+				renderForumCategory(savedRoute.category, savedRoute.page || 1);
+				restored = true;
+			}
+		} catch (e) {}
+		if (!restored) renderForumIndex();
+	}
+	if (sub === 'rv' && typeof renderRemoteViewingLab === 'function') renderRemoteViewingLab();
 }
+
 function openForumDirect() {
 	switchTab('community', document.getElementById('tabForumBtn'));
 	showCommunitySub('forum');
