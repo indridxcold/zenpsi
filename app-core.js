@@ -146,11 +146,17 @@ function saveState() {
 }
 
 function showToast(msg) {
-	const el = document.getElementById('toast');
+	let el = document.getElementById('toast') || document.querySelector('.toast');
+	if (!el) {
+		el = document.createElement('div');
+		el.id = 'toast';
+		el.style.cssText = 'position:fixed;bottom:74px;left:50%;transform:translateX(-50%);background:var(--panel,#161b26);color:var(--accent,#e6b828);border:1px solid var(--accent,#e6b828);padding:8px 16px;border-radius:999px;font-size:12px;font-weight:700;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:opacity 0.25s;';
+		document.body.appendChild(el);
+	}
 	el.textContent = msg;
-	el.style.display = 'block';
+	el.style.opacity = '1';
 	clearTimeout(window._toastTimer);
-	window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3400);
+	window._toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2600);
 }
 
 function applyTheme(idx) {
