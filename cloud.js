@@ -1016,6 +1016,93 @@ async function renderForumCategory(categoryId, page = 1) {
 		container.appendChild(pag);
 	}
 }
+function formatForumBodySafe(raw) {
+	let safe = escapeHtml(raw || '');
+	// 1. Inline Images: [img]https://...[/img] or ![alt](https://...)
+	safe = safe.replace(/(?:\[img\]|!\[[^\]]*\]\()(https:\/\/[^\s\]\)]+)(?:\[\/img\]|\))/gi,
+		'<img src="$1" loading="lazy" style="max-width:100%;max-height:420px;border-radius:8px;margin:8px 0;border:1px solid rgba(255,255,255,0.14);display:block;" />');
+	// 2. Named Hyperlinks: [url=https://...]Label[/url] or [Label](https://...)
+	safe = safe.replace(/\[url=(https:\/\/[^\]]+)\]([^\[]+)\[\/url\]|\[([^\]]+)\]\((https:\/\/[^\)]+)\)/gi, (_, u1, t1, t2, u2) => {
+		const href = u1 || u2;
+		const label = t1 || t2;
+		return '<a href="' + href + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:underline;">' + label + '</a>';
+	});
+	// 3. Bold, Italic, Underline, Strikethrough (BBCode + Markdown **bold** / *italic*)
+	safe = safe.replace(/\[b\]([\s\S]*?)\[\/b\]|\*\*([^\*\n]+)\*\*/gi, (_, a, b) => '<strong>' + (a || b) + '</strong>');
+	safe = safe.replace(/\[i\]([\s\S]*?)\[\/i\]|\*([^\*\n]+)\*/gi, (_, a, b) => '<em>' + (a || b) + '</em>');
+	safe = safe.replace(/\[u\]([\s\S]*?)\[\/u\]/gi, '<u>$1</u>');
+	safe = safe.replace(/\[s\]([\s\S]*?)\[\/s\]|~~([^~\n]+)~~/gi, (_, a, b) => '<s>' + (a || b) + '</s>');
+	// 4. Auto-link standalone https:// URLs
+	safe = safe.replace(/(^|[\s(>])(https:\/\/[^\s<)]+)/g,
+		'$1<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--accent2);text-decoration:underline;">$2</a>');
+	return safe;
+}
+
+function buildForumToolbar(textareaId) {
+	const bar = document.createElement('div');
+	bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;padding:5px;background:var(--bg-bot);border:1px solid rgba(255,255,255,0.12);border-radius:8px;';
+	const tools = [
+		{ label: 'B', title: 'Bold', style: 'font-weight:800;', fn: () => wrapForumSelection(textareaId, '[b]', '[/b]') },
+		{ label: 'I', title: 'Italic', style: 'font-style:italic;', fn: () => wrapForumSelection(textareaId, '[i]', '[/i]') },
+		{ label: 'U', title: 'Underline', style: 'text-decoration:underline;', fn: () => wrapForumSelection(textareaId, '[u]', '[/u]') },
+		{ label: 'S', title: 'Strikethrough', style: 'text-decoration:line-through;', fn: () => wrapForumSelection(textareaId, '[s]', '[/s]') },
+		{ label: '🔗 Link', title: 'Insert Hyperlink', style: '', fn: () => insertForumLink(textareaId) },
+		{ label: '🖼️ Image', title: 'Attach Image URL', style: '', fn: () => insertForumImage(textareaId) }
+	];
+	tools.forEach(t => {
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'ghost';
+		btn.title = t.title;
+		btn.style.cssText = 'padding:3px 9px;font-size:12px;min-width:28px;' + t.style;
+		btn.textContent = t.label;
+		btn.onclick = t.fn;
+		bar.appendChild(btn);
+	});
+	return bar;
+}
+
+function wrapForumSelection(textareaId, openTag, closeTag) {
+	const ta = document.getElementById(textareaId);
+	if (!ta) return;
+	const start = ta.selectionStart;
+	const end = ta.selectionEnd;
+	const selected = ta.value.substring(start, end) || 'text';
+	ta.value = ta.value.substring(0, start) + openTag + selected + closeTag + ta.value.substring(end);
+	ta.focus();
+	ta.setSelectionRange(start + openTag.length, start + openTag.length + selected.length);
+}
+
+function insertForumLink(textareaId) {
+	const ta = document.getElementById(textareaId);
+	if (!ta) return;
+	const start = ta.selectionStart;
+	const end = ta.selectionEnd;
+	const selected = ta.value.substring(start, end);
+	const url = prompt('Enter full HTTPS link URL (e.g. https://...):', 'https://');
+	if (!url || !url.trim().startsWith('https://')) {
+		if (url !== null) showToast('Links must start with https://');
+		return;
+	}
+	const label = selected || prompt('Enter link display text:', 'Source Link') || url.trim();
+	const snippet = '[url=' + url.trim() + ']' + label + '[/url]';
+	ta.value = ta.value.substring(0, start) + snippet + ta.value.substring(end);
+	ta.focus();
+}
+
+function insertForumImage(textareaId) {
+	const ta = document.getElementById(textareaId);
+	if (!ta) return;
+	const url = prompt('Enter hosted HTTPS image URL (.png, .jpg, .webp):', 'https://');
+	if (!url || !url.trim().startsWith('https://')) {
+		if (url !== null) showToast('Image URL must start with https://');
+		return;
+	}
+	const pos = ta.selectionStart;
+	const snippet = '\n[img]' + url.trim() + '[/img]\n';
+	ta.value = ta.value.substring(0, pos) + snippet + ta.value.substring(pos);
+	ta.focus();
+}
 
 async function renderForumThread(threadId) {
 	forumState.view = 'thread';
@@ -1132,11 +1219,13 @@ async function renderForumThread(threadId) {
 		pHead.innerHTML = '<span>Posted ' + dt + '</span><span>#' + (idx + 1) + '</span>';
 
 		const pText = document.createElement('div');
-		pText.style.cssText = isTombstoned
-			? 'font-size:13px;font-style:italic;color:var(--sub);'
-			: 'font-size:13.5px;line-height:1.55;white-space:pre-wrap;color:var(--txt);';
-		pText.textContent = isTombstoned ? '[Original post removed by author]' : post.body;
-
+		if (isTombstoned) {
+			pText.style.cssText = 'font-size:13px;font-style:italic;color:var(--sub);';
+			pText.textContent = '[Original post removed by author]';
+		} else {
+			pText.style.cssText = 'font-size:13.5px;line-height:1.55;white-space:pre-wrap;color:var(--txt);word-break:break-word;';
+			pText.innerHTML = formatForumBodySafe(post.body);
+		}
 		const pFoot = document.createElement('div');
 		pFoot.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;';
 		const isAuthor = (!isTombstoned && sbSession && sbSession.user && sbSession.user.id === post.user_id);
@@ -1222,6 +1311,8 @@ async function renderForumThread(threadId) {
 			'<button class="primary" id="btnSubmitThreadReply">Submit Reply</button>' +
 		'</div>';
 	container.appendChild(replyBox);
+	const replyTa = document.getElementById('threadReplyBody');
+	if (replyTa) replyBox.insertBefore(buildForumToolbar('threadReplyBody'), replyTa);
 
 	document.getElementById('btnSubmitThreadReply').onclick = () => submitThreadReply(topic.id, topic.category);
 }
@@ -1263,6 +1354,8 @@ async function openNewTopicModal(defaultCat) {
 		'<select id="modalTopicRun">' + runOptions + '</select>' +
 		'<textarea id="modalTopicBody" rows="5" placeholder="Write your full post, experimental notes, or hardware details..."></textarea>' +
 		'<button class="primary" onclick="submitNewTopicFromModal()">Publish New Topic</button>';
+	const topicTa = document.getElementById('modalTopicBody');
+	if (topicTa) body.insertBefore(buildForumToolbar('modalTopicBody'), topicTa);
 
 	document.getElementById('syncModal').classList.add('open');
 }
@@ -1360,6 +1453,7 @@ function openEditForumPostModal(post, threadId, category) {
 	textIn.maxLength = 5000;
 	textIn.value = post.body || '';
 	body.appendChild(textIn);
+	body.insertBefore(buildForumToolbar('editPostBody'), textIn);
 
 	const saveBtn = document.createElement('button');
 	saveBtn.className = 'primary';
