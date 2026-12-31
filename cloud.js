@@ -734,7 +734,7 @@ async function openPublicProfile(username) {
 }
 
 async function fetchAllForumPosts() {
-	const url = SUPABASE_URL + '/rest/v1/forum_posts?select=*,profiles!forum_posts_user_id_fkey(username,total_runs,avatar_type,avatar_val,avatar_color,bio)&order=created_at.asc&limit=500&_t=' + Date.now();
+	const url = SUPABASE_URL + '/rest/v1/forum_posts?select=*,profiles!forum_posts_user_id_fkey(username,total_runs,avatar_type,avatar_val,avatar_color,bio)&order=created_at.asc&limit=500';
 	const res = await fetch(url, { headers: sbHeaders(false) });
 	if (!res.ok) {
 		console.warn('Forum fetch status:', res.status, await res.text());
