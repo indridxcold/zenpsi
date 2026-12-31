@@ -1043,13 +1043,29 @@ function formatForumBodySafe(raw) {
 function buildForumToolbar(textareaId) {
 	const bar = document.createElement('div');
 	bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;padding:5px;background:var(--bg-bot);border:1px solid rgba(255,255,255,0.12);border-radius:8px;';
+
+	const fileInput = document.createElement('input');
+	fileInput.type = 'file';
+	fileInput.accept = 'image/*';
+	fileInput.style.display = 'none';
+	fileInput.addEventListener('change', () => {
+		const file = fileInput.files && fileInput.files[0];
+		if (file) uploadAndInsertForumImage(file, textareaId);
+		fileInput.value = '';
+	});
+	bar.appendChild(fileInput);
+
 	const tools = [
 		{ label: 'B', title: 'Bold', style: 'font-weight:800;', fn: () => wrapForumSelection(textareaId, '[b]', '[/b]') },
 		{ label: 'I', title: 'Italic', style: 'font-style:italic;', fn: () => wrapForumSelection(textareaId, '[i]', '[/i]') },
 		{ label: 'U', title: 'Underline', style: 'text-decoration:underline;', fn: () => wrapForumSelection(textareaId, '[u]', '[/u]') },
 		{ label: 'S', title: 'Strikethrough', style: 'text-decoration:line-through;', fn: () => wrapForumSelection(textareaId, '[s]', '[/s]') },
 		{ label: '🔗 Link', title: 'Insert Hyperlink', style: '', fn: () => insertForumLink(textareaId) },
-		{ label: '🖼️ Image', title: 'Attach Image URL', style: '', fn: () => insertForumImage(textareaId) }
+		{ label: '🖼️ Upload Image', title: 'Upload Image File', style: '', fn: () => {
+			if (!sbSession || !sbSession.user) { showToast('Sign in to upload images'); return; }
+			fileInput.click();
+		}},
+		{ label: '🌐 Image URL', title: 'Paste Image URL', style: '', fn: () => insertForumImageUrl(textareaId) }
 	];
 	tools.forEach(t => {
 		const btn = document.createElement('button');
@@ -1061,6 +1077,7 @@ function buildForumToolbar(textareaId) {
 		btn.onclick = t.fn;
 		bar.appendChild(btn);
 	});
+
 	setTimeout(() => {
 		const ta = document.getElementById(textareaId);
 		if (!ta || ta.dataset.dropReady) return;
@@ -1071,10 +1088,10 @@ function buildForumToolbar(textareaId) {
 			e.preventDefault();
 			ta.style.borderColor = '';
 			const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-			if (file && file.type.startsWith('image/')) uploadAndInsertForumImage(file, ta);
+			if (file && file.type.startsWith('image/')) uploadAndInsertForumImage(file, textareaId);
 		});
 	}, 0);
-	
+
 	return bar;
 }
 
@@ -1106,85 +1123,88 @@ function insertForumLink(textareaId) {
 	ta.focus();
 }
 
-function insertForumImage(textareaId) {
+function insertForumImageUrl(textareaId) {
 	const ta = document.getElementById(textareaId);
 	if (!ta) return;
-
-	const useFile = confirm('Click OK to upload an image file from your device,\nor click Cancel to paste an image URL.');
-	if (!useFile) {
-		const url = prompt('Enter hosted HTTPS image URL (.png, .jpg, .webp, .svg):', 'https://');
-		if (!url || !url.trim().startsWith('https://')) {
-			if (url !== null) showToast('Image URL must start with https://');
-			return;
-		}
-		const pos = ta.selectionStart || ta.value.length;
-		ta.value = ta.value.substring(0, pos) + '\n[img]' + url.trim() + '[/img]\n' + ta.value.substring(pos);
-		ta.focus();
+	const url = prompt('Enter hosted HTTPS image URL (.png, .jpg, .webp, .svg):', 'https://');
+	if (!url || !url.trim().startsWith('https://')) {
+		if (url !== null) showToast('Image URL must start with https://');
 		return;
 	}
-
-	if (!sbSession || !sbSession.user) { showToast('Sign in to upload images'); return; }
-
-	const picker = document.createElement('input');
-	picker.type = 'file';
-	picker.accept = 'image/png,image/jpeg,image/webp,image/gif';
-	picker.style.display = 'none';
-	document.body.appendChild(picker);
-
-	picker.onchange = (e) => {
-		const file = e.target.files && e.target.files[0];
-		picker.remove();
-		if (file) uploadAndInsertForumImage(file, textareaId);
-	};
-	picker.click();
+	const pos = ta.selectionStart || ta.value.length;
+	ta.value = ta.value.substring(0, pos) + '\n[img]' + url.trim() + '[/img]\n' + ta.value.substring(pos);
+	ta.focus();
 }
+
 async function uploadAndInsertForumImage(file, textareaId) {
 	if (!sbSession || !sbSession.user) { showToast('Sign in to upload images'); return; }
-	showToast('Compressing & uploading image...');
-	const reader = new FileReader();
-	reader.onload = (ev) => {
-		const img = new Image();
-		img.onload = () => {
-			const maxW = 900;
-			const scale = img.width > maxW ? (maxW / img.width) : 1;
-			const canvas = document.createElement('canvas');
-			canvas.width = Math.round(img.width * scale);
-			canvas.height = Math.round(img.height * scale);
-			canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+	showToast('Uploading ' + file.name + '...');
+	try {
+		const dataUrl = await new Promise((resolve, reject) => {
+			const r = new FileReader();
+			r.onload = () => resolve(r.result);
+			r.onerror = () => reject(new Error('File read failed'));
+			r.readAsDataURL(file);
+		});
 
-			canvas.toBlob(async (blob) => {
-				if (!blob) { showToast('Image processing failed'); return; }
-				const path = sbSession.user.id + '/' + Date.now() + '.webp';
-				const res = await fetch(SUPABASE_URL + '/storage/v1/object/forum-images/' + path, {
-					method: 'POST',
-					headers: {
-						'apikey': SUPABASE_KEY,
-						'Authorization': 'Bearer ' + sbSession.access_token,
-						'Content-Type': 'image/webp',
-						'x-upsert': 'true'
-					},
-					body: blob
-				});
-				if (!res.ok) {
-					const errTxt = await res.text();
-					showToast('Upload err ' + res.status + ': ' + errTxt.slice(0, 60));
-					return;
-				}
-				const publicUrl = SUPABASE_URL + '/storage/v1/object/public/forum-images/' + path;
-				const activeTa = document.getElementById(textareaId);
-				if (activeTa) {
-					const pos = activeTa.selectionStart || activeTa.value.length;
-					activeTa.value = activeTa.value.substring(0, pos) + '\n[img]' + publicUrl + '[/img]\n' + activeTa.value.substring(pos);
-					activeTa.focus();
-				}
-				showToast('Image uploaded & linked!');
-			}, 'image/webp', 0.85);
-		};
-		img.src = ev.target.result;
-	};
-	reader.readAsDataURL(file);
+		const img = await new Promise((resolve, reject) => {
+			const i = new Image();
+			i.onload = () => resolve(i);
+			i.onerror = () => reject(new Error('Invalid image file'));
+			i.src = dataUrl;
+		});
+
+		const maxW = 900;
+		const scale = img.width > maxW ? (maxW / img.width) : 1;
+		const canvas = document.createElement('canvas');
+		canvas.width = Math.round(img.width * scale);
+		canvas.height = Math.round(img.height * scale);
+		canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+
+		const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+		if (!blob) { showToast('Image encode failed'); return; }
+
+		const path = sbSession.user.id + '/' + Date.now() + '.jpg';
+		let res = await fetch(SUPABASE_URL + '/storage/v1/object/forum-images/' + path, {
+			method: 'POST',
+			headers: {
+				'apikey': SUPABASE_KEY,
+				'Authorization': 'Bearer ' + sbSession.access_token,
+				'Content-Type': 'image/jpeg',
+				'x-upsert': 'true'
+			},
+			body: blob
+		});
+		if (res.status === 401 && await refreshSupabaseSession()) {
+			res = await fetch(SUPABASE_URL + '/storage/v1/object/forum-images/' + path, {
+				method: 'POST',
+				headers: {
+					'apikey': SUPABASE_KEY,
+					'Authorization': 'Bearer ' + sbSession.access_token,
+					'Content-Type': 'image/jpeg',
+					'x-upsert': 'true'
+				},
+				body: blob
+			});
+		}
+		if (!res.ok) {
+			const errTxt = await res.text();
+			showToast('Storage err ' + res.status + ': ' + errTxt.slice(0, 70));
+			return;
+		}
+
+		const publicUrl = SUPABASE_URL + '/storage/v1/object/public/forum-images/' + path;
+		const activeTa = document.getElementById(textareaId);
+		if (activeTa) {
+			const pos = activeTa.selectionStart || activeTa.value.length;
+			activeTa.value = activeTa.value.substring(0, pos) + '\n[img]' + publicUrl + '[/img]\n' + activeTa.value.substring(pos);
+			activeTa.focus();
+		}
+		showToast('Image uploaded & linked!');
+	} catch (err) {
+		showToast('Upload error: ' + (err && err.message ? err.message : err));
+	}
 }
-
 async function renderForumThread(threadId) {
 	forumState.view = 'thread';
 	forumState.threadId = threadId;
