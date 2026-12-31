@@ -31,6 +31,14 @@ const BADGES = [
 
 const FORUM_BOARDS = [
 	{
+		id: 'Rules, Updates & Announcements',
+		section: 'Lab Governance & Commons', // or whichever section you want at top (see Step 2!)
+		icon: '📢',
+		title: 'Rules, Updates & Announcements',
+		desc: 'Official lab protocols, forum rules, firmware updates, and community announcements.',
+		adminOnly: true
+	},
+	{
 		section: 'Research & Field Data',
 		id: 'Psy Technique & Discussions',
 		icon: '👁',
@@ -52,11 +60,11 @@ const FORUM_BOARDS = [
 		desc: 'Statistical methodology, quantum foundations, experimental controls, and peer review.'
 	},
 	{
+		id: 'Researcher Introductions',
 		section: 'Engineering & Lab Commons',
-		id: 'Hardware & DIY Builds',
-		icon: '⚡',
-		title: 'Hardware & DIY Builds',
-		desc: 'ESP32-S3 handhelds, Zener avalanche noise circuits, custom enclosures, and firmware.'
+		icon: '👋',
+		title: 'Researcher Introductions',
+		desc: 'Introduce yourself and share your background in parapsychological research and experiences.'
 	},
 	{
 		section: 'Engineering & Lab Commons',
